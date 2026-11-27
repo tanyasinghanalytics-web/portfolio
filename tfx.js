@@ -29,12 +29,23 @@
     /* hero stage: the 3D scene on top, the stat chips in a row underneath (never on the model) */
     '.hero-grid.tfx-grid{grid-template-columns:1fr 1.05fr}',
     '.hero-vis.tfx-on{display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:10px;padding:0}',
-    '.hero-vis.tfx-on>:not(.tfx-stage):not(.float-chip){display:none}',
+    '.hero-vis.tfx-on>:not(.tfx-stage):not(.float-chip):not(.tfx-dock){display:none}',
     '.tfx-stage{position:relative;flex:0 0 100%;height:470px;opacity:0;transition:opacity 1s ease}',
     '.tfx-stage canvas,.tfx-mini canvas{display:block;width:100%;height:100%}',
     '.hero-vis.tfx-ready .tfx-stage{opacity:1}',
     '.hero-vis.tfx-on .float-chip{position:static;animation:none;padding:8px 14px}',
     '.hero-vis.tfx-on .float-chip strong{font-size:17px}',
+    /* 3D view controls */
+    '.tfx-stage{touch-action:pan-y;cursor:grab}.tfx-stage:active{cursor:grabbing}',
+    '.tfx-dock{flex:0 0 100%;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin:-6px 0 6px}',
+    '.tfx-seg{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;border:1px solid var(--border);background:color-mix(in srgb,var(--surface) 85%,transparent)}',
+    '.tfx-seg button{border:0;background:none;color:var(--muted);font:600 12.5px/1 var(--fb,Inter),sans-serif;padding:8px 12px;border-radius:999px;transition:background .2s,color .2s;white-space:nowrap}',
+    '.tfx-seg button:hover{color:var(--text);background:var(--soft)}',
+    '.tfx-seg button[aria-pressed="true"]{color:#fff;background:linear-gradient(135deg,var(--primary),color-mix(in srgb,var(--primary) 55%,var(--accent)))}',
+    '.tfx-seg button[data-z]{width:32px;padding:7px 0;font-size:16px}',
+    '.tfx-hd{font:700 11px/1 var(--fb,Inter),sans-serif;letter-spacing:.06em;padding:6px 9px;margin-left:2px;border-radius:999px;color:var(--muted);border:1px solid var(--border)}',
+    '.tfx-hd.on{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 60%,transparent)}',
+    '.tfx-hint{flex:0 0 100%;margin:0;text-align:center;font-size:12px;color:var(--muted)}',
     /* section models */
     '.sec-head.tfx-has{display:flex;align-items:center;gap:28px;max-width:none}',
     '.sec-head.tfx-has>.tfx-ht{flex:1 1 auto;min-width:0;max-width:720px}',
@@ -252,7 +263,7 @@
         any = true;
         var cw = v.el.clientWidth, ch = v.el.clientHeight;
         if (!cw || !ch) continue;
-        var w = Math.round(cw * DPR), h = Math.round(ch * DPR);
+        var q = Math.min(3, DPR * (v.boost || 1)), w = Math.round(cw * q), h = Math.round(ch * q);
         if (v.cv.width !== w || v.cv.height !== h) { v.cv.width = w; v.cv.height = h; v.fit(cw / ch); }
         if (w > glW || h > glH) { glW = Math.max(glW, w); glH = Math.max(glH, h); renderer.setSize(glW, glH, false); }
         v.tick(t, mouse);
@@ -326,12 +337,13 @@
 
   // the live dashboard on her monitor
   function makeScreen(THREE) {
-    var c = document.createElement('canvas'); c.width = 640; c.height = 372;
+    var c = document.createElement('canvas'); c.width = 1280; c.height = 744;   // drawn at 2x for HD close-ups
     var g = c.getContext('2d'), tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     var P = '#7c5cff', A = '#22d3ee', last = -1;
     function rr(x, y, w, h, r, fill) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); g.fillStyle = fill; g.fill(); }
     function draw(t) {
+      g.setTransform(2, 0, 0, 2, 0, 0);
       g.fillStyle = '#0e1430'; g.fillRect(0, 0, 640, 372);
       g.fillStyle = '#151d42'; g.fillRect(0, 0, 640, 40);
       g.fillStyle = P; g.fillRect(16, 14, 12, 12);
@@ -369,11 +381,12 @@
 
   // SQL code on the laptop screen
   function makeCode(THREE) {
-    var c = document.createElement('canvas'); c.width = 512; c.height = 326;
+    var c = document.createElement('canvas'); c.width = 1024; c.height = 652;   // drawn at 2x for HD close-ups
     var g = c.getContext('2d'), tex = new THREE.CanvasTexture(c), last = -1;
-    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     var L = [['#c084fc', 'SELECT', ' region, COUNT(*) AS responses,'], ['#e8ecf8', '', '       ROUND(AVG(csat), 1) AS avg_csat'], ['#c084fc', 'FROM', ' survey_responses'], ['#c084fc', 'WHERE', ' wave = \'2026-Q4\''], ['#c084fc', 'GROUP BY', ' region'], ['#c084fc', 'ORDER BY', ' responses DESC;']];
     function draw(t) {
+      g.setTransform(2, 0, 0, 2, 0, 0);
       g.fillStyle = '#0f1222'; g.fillRect(0, 0, 512, 326);
       g.fillStyle = '#1a1f38'; g.fillRect(0, 0, 512, 30);
       ['#ff5f57', '#febc2e', '#28c840'].forEach(function (col, i) { g.fillStyle = col; g.beginPath(); g.arc(18 + i * 18, 15, 5, 0, 7); g.fill(); });
@@ -520,31 +533,62 @@
     var dustMat = new THREE.PointsMaterial({ size: 0.014, color: 0x9d8bff, transparent: true, opacity: 0.7, depthWrite: false });
     var dust = new THREE.Points(pg, dustMat); scene.add(dust);
 
-    var headWorld = new THREE.Vector3(), viewerYaw = -1, centre = new THREE.Vector3();
+    var viewerYaw = -1, centre = new THREE.Vector3();
     var dir = new THREE.Vector3(1, 0.42, 0.62);
+    /* camera controller: 360 orbit + desktop / laptop close-ups + zoom (HD) */
+    var ctl = { mode: 'desk', zoom: 1, az: 0, pol: 1, user: false, dist: 3, drag: false };
+    var focus = { monitor: { c: new THREE.Vector3(), n: new THREE.Vector3(), d: 1 }, laptop: { c: new THREE.Vector3(), n: new THREE.Vector3(), d: 1 } };
+    var camGoal = new THREE.Vector3(), lookGoal = new THREE.Vector3(), lookNow = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
+    var aspectNow = 1;
+    var headPos = new THREE.Vector3();
+    function screenFit(m, w, h, f) {
+      m.getWorldPosition(f.c);
+      f.n.set(0, 0, 1).applyQuaternion(m.getWorldQuaternion(tmpQ)).normalize();
+      var t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      f.d = Math.max(h / 2 / t, w / 2 / (t * aspectNow)) * 1.08;
+    }
     function place(aspect) {
+      aspectNow = aspect;
       // floating charts sit in the open space above-left of her, facing the camera
       var k = aspect < 1.15 ? 0.8 : 1;
       barsG.position.set(-0.5 * k, 1.55, 0.8 * k); barsG.rotation.y = 1.02;
       donut.position.set(-0.05 * k, 1.82, 0.5 * k); donut.rotation.x = 0;
       data.visible = true;
       centre = E.fit(camera, world, aspect, dir, aspect < 1.15 ? 1.16 : 1.0, 0.08);
-      // which way is the visitor, seen from her chair?
-      var camLocal = rig.worldToLocal(camera.position.clone());
-      viewerYaw = Math.max(-1.25, Math.min(1.25, Math.atan2(camLocal.x, camLocal.z)));
+      var off = camera.position.clone().sub(centre);
+      ctl.dist = off.length();
+      if (!ctl.user) { ctl.az = Math.atan2(off.x, off.z); ctl.pol = Math.acos(off.y / ctl.dist); }
+      world.updateMatrixWorld(true);
+      screenFit(screen, 0.82, 0.432, focus.monitor);
+      screenFit(lapScreen, 0.315, 0.2, focus.laptop);
+      if (!lookNow.lengthSq()) lookNow.copy(centre);
+    }
+    function deskPos(out, zoomMul) {
+      var d = ctl.dist / zoomMul;
+      return out.set(Math.sin(ctl.pol) * Math.sin(ctl.az), Math.cos(ctl.pol), Math.sin(ctl.pol) * Math.cos(ctl.az)).multiplyScalar(d).add(centre);
     }
 
-    var att = 0, nextGlance = 4, glanceUntil = 0, nextBlink = 2, base = camera.position.clone();
+    var att = 0, nextGlance = 4, glanceUntil = 0, nextBlink = 2, lastT = 0, snapped = false, onMode = null;
     var v = {
-      scene: scene, camera: camera,
-      fit: function (aspect) { place(aspect); base = camera.position.clone(); },
+      scene: scene, camera: camera, boost: 1,
+      fit: function (aspect) {
+        var keep = snapped ? camera.position.clone() : null;
+        place(aspect);
+        if (!snapped) { snapped = true; deskPos(camera.position, ctl.zoom); lookNow.copy(centre); }
+        else camera.position.copy(keep);   // a resize never makes the camera jump
+        camera.lookAt(lookNow);
+      },
       onShow: onReady,
       theme: function (P, A) { scr.theme(P, A); dustMat.color.copy(P).lerp(new THREE.Color(0xffffff), 0.3); rugMat.color.copy(P).lerp(new THREE.Color(0xffffff), 0.4); },
       tick: function (t, mouse) {
+        var dt = Math.min(0.05, t - lastT); lastT = t;
         scr.update(t); lapScr.update(t);
-        // she notices the visitor when the mouse moves (and now and then on her own)
+        // which way is the visitor (the camera), seen from her chair?
+        var camLocal = rig.worldToLocal(camera.position.clone());
+        viewerYaw = Math.max(-1.25, Math.min(1.25, Math.atan2(camLocal.x, camLocal.z)));
+        // she notices the visitor when the mouse moves (and now and then on her own) - only in the desk view
         if (t > nextGlance) { glanceUntil = t + 1.8; nextGlance = t + 7 + Math.random() * 4; }
-        var want = (t - mouse.moved < 1.4 || t < glanceUntil) ? 1 : 0;
+        var want = ctl.mode === 'desk' && !ctl.drag && (t - mouse.moved < 1.4 || t < glanceUntil) ? 1 : 0;
         att += (want - att) * 0.06;
         var my = t - mouse.moved < 1.4 ? mouse.y : 0, mx = t - mouse.moved < 1.4 ? mouse.x : 0;
         H.head.rotation.y = viewerYaw * att * 0.85 + mx * 0.12 * att;
@@ -560,13 +604,84 @@
         bars.forEach(function (b, i) { var h = b.userData.h * (0.75 + 0.25 * Math.sin(t * 1.6 + i)); b.scale.y = h * 0.28; b.position.y = -0.16 + h * 0.14; });
         donut.rotation.z = t * 0.5; donut.rotation.y = 1.02 + Math.sin(t * 0.6) * 0.3;
         data.position.y = Math.sin(t * 1.1) * 0.03;
+        data.visible = ctl.mode === 'desk';
         dust.rotation.y = Math.sin(t * 0.05) * 0.3;
-        // a little camera parallax with the mouse
-        camera.position.set(base.x + mouse.x * 0.25, base.y - mouse.y * 0.12, base.z);
-        camera.lookAt(centre);
+        // camera: glide toward the chosen view
+        if (ctl.mode === 'desk') {
+          deskPos(camGoal, ctl.zoom);
+          if (!ctl.user && !ctl.drag) { camGoal.x += mouse.x * 0.2; camGoal.y -= mouse.y * 0.1; }   // gentle parallax until the visitor takes control
+          lookGoal.copy(centre);
+        } else {
+          var f = focus[ctl.mode];
+          camGoal.copy(f.c).addScaledVector(f.n, f.d / ctl.zoom);
+          lookGoal.copy(f.c);
+        }
+        var a = ctl.drag ? 1 : 1 - Math.exp(-6 * dt);
+        camera.position.lerp(camGoal, a);
+        lookNow.lerp(lookGoal, a);
+        // in the screen close-ups she would block the view, so (like the riteshsingh.is-a.dev hero) she is hidden while the camera is near her
+        H.head.getWorldPosition(headPos);
+        body.visible = ctl.mode === 'desk' || camera.position.distanceTo(headPos) > 0.75;
+        camera.lookAt(lookNow);
       }
     };
-    return E.addView(stage, v);
+    E.addView(stage, v);
+
+    /* ---- controls: drag = 360 orbit, Ctrl+wheel / pinch = zoom, buttons ---- */
+    function setBoost() {
+      var b = ctl.zoom > 1.12 || ctl.mode !== 'desk' ? 1.6 : 1;
+      if (b !== v.boost) { v.boost = b; if (v.cv) v.cv.width = 0; }   // forces a redraw at the new resolution
+      if (onMode) onMode(ctl.mode, ctl.zoom, b > 1);
+    }
+    function setZoom(z) {
+      var lo = ctl.mode === 'desk' ? 0.7 : 1, hi = 3.2;
+      ctl.zoom = Math.max(lo, Math.min(hi, z)); setBoost();
+    }
+    function setMode(m) {
+      ctl.mode = m; ctl.zoom = 1;
+      if (m === 'desk') { ctl.user = false; place(aspectNow); }
+      setBoost();
+    }
+    var pts = {}, pinch = 0, armed = false;
+    function list() { return Object.keys(pts).map(function (k) { return pts[k]; }); }
+    stage.addEventListener('pointerdown', function (e) {
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      armed = true;
+      var all = list();
+      if (all.length === 2) { ctl.drag = false; pinch = Math.hypot(all[0].x - all[1].x, all[0].y - all[1].y); }
+      else if (ctl.mode === 'desk') { ctl.drag = true; try { stage.setPointerCapture(e.pointerId); } catch (x) {} }
+    });
+    stage.addEventListener('pointermove', function (e) {
+      var p0 = pts[e.pointerId]; if (!p0) return;
+      var dx = e.clientX - p0.x, dy = e.clientY - p0.y;
+      p0.x = e.clientX; p0.y = e.clientY;
+      var all = list();
+      if (all.length === 2) {
+        var d = Math.hypot(all[0].x - all[1].x, all[0].y - all[1].y);
+        if (pinch) setZoom(ctl.zoom * d / pinch);
+        pinch = d; return;
+      }
+      if (ctl.drag) {
+        ctl.user = true;
+        ctl.az -= dx * 0.008;                                   // full 360 turn
+        ctl.pol = Math.max(0.25, Math.min(1.5, ctl.pol - dy * 0.006));
+      }
+    });
+    function up(e) { delete pts[e.pointerId]; if (list().length < 2) pinch = 0; if (!list().length) ctl.drag = false; }
+    stage.addEventListener('pointerup', up);
+    stage.addEventListener('pointercancel', up);
+    stage.addEventListener('pointerleave', function () { armed = false; });
+    stage.addEventListener('wheel', function (e) {
+      if (!(e.ctrlKey || e.metaKey || armed)) return;           // plain scrolling still scrolls the page
+      e.preventDefault();
+      setZoom(ctl.zoom * Math.exp(-e.deltaY * 0.0015));
+    }, { passive: false });
+
+    return {
+      setMode: setMode,
+      zoomBy: function (k) { setZoom(ctl.zoom * k); },
+      onChange: function (fn) { onMode = fn; setBoost(); }
+    };
   }
 
   /* =====================================================================
@@ -784,7 +899,37 @@
       vis.classList.add('tfx-on');
       var grid = vis.closest('.hero-grid'); if (grid) grid.classList.add('tfx-grid');
       vis.insertBefore(stage, vis.firstChild);
-      jobs.push(function (E) { heroView(E, stage, function () { vis.classList.add('tfx-ready'); }); });
+      jobs.push(function (E) {
+        var c = heroView(E, stage, function () { vis.classList.add('tfx-ready'); });
+        // view controls under the scene (like the riteshsingh.is-a.dev hero)
+        var dock = document.createElement('div');
+        dock.className = 'tfx-dock';
+        dock.innerHTML =
+          '<div class="tfx-seg" role="group" aria-label="3D view">' +
+          '<button type="button" data-v="desk" title="Drag to rotate 360°">⟲ 360° View</button>' +
+          '<button type="button" data-v="monitor" title="Zoom into the desktop screen">🖥 Desktop</button>' +
+          '<button type="button" data-v="laptop" title="Zoom into the laptop screen">💻 Laptop</button></div>' +
+          '<div class="tfx-seg" role="group" aria-label="Zoom">' +
+          '<button type="button" data-z="out" title="Zoom out" aria-label="Zoom out">−</button>' +
+          '<button type="button" data-z="in" title="Zoom in" aria-label="Zoom in">+</button>' +
+          '<span class="tfx-hd" title="High-definition rendering">HD</span></div>' +
+          '<p class="tfx-hint"></p>';
+        stage.after(dock);
+        var hint = dock.querySelector('.tfx-hint'), hd = dock.querySelector('.tfx-hd');
+        dock.addEventListener('click', function (e) {
+          var b = e.target.closest('button'); if (!b) return;
+          if (b.dataset.v) c.setMode(b.dataset.v);
+          if (b.dataset.z) c.zoomBy(b.dataset.z === 'in' ? 1.25 : 0.8);
+        });
+        c.onChange(function (mode, zoom, isHd) {
+          dock.querySelectorAll('[data-v]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === mode)); });
+          hd.classList.toggle('on', isHd);
+          hd.textContent = isHd ? 'HD ' + zoom.toFixed(1) + '×' : 'HD';
+          hint.textContent = mode === 'desk'
+            ? (finePointer ? 'Drag to rotate 360° · Ctrl + scroll to zoom' : 'Swipe sideways to rotate 360° · Pinch to zoom')
+            : (mode === 'monitor' ? 'Power BI dashboard on the desktop' : 'SQL query on the laptop') + ' · use + / − to zoom in HD';
+        });
+      });
     }
     // every section heading
     site.querySelectorAll('section.sec:not(.sec-hero) .sec-head').forEach(function (head) {
